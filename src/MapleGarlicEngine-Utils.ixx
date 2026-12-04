@@ -177,8 +177,10 @@ export class DynamicText
    }
    ~DynamicText()
    {
-      SDL_DestroyTexture(mFontTextTexture);
-      TTF_CloseFont(mFont);
+      if (mFontTextTexture)
+      {
+         SDL_DestroyTexture(mFontTextTexture);
+      }
    }
 
    void SetText(const std::string& text)

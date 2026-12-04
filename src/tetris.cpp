@@ -41,6 +41,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event)
 
 void SDL_AppQuit(void* appstate, SDL_AppResult result)
 {
+   delete static_cast<Engine*>(appstate);
 }
 #else
 #include <doctest.h>

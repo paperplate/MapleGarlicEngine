@@ -74,8 +74,14 @@ Engine::Engine()
 
 Engine::~Engine()
 {
-   TTF_Quit();
+   mGame.reset();
+   mText.reset();
 
+   if (gFont)
+   {
+      TTF_CloseFont(gFont);
+      gFont = nullptr;
+   }
    if (mRenderer)
    {
       SDL_DestroyRenderer(mRenderer);
@@ -85,6 +91,7 @@ Engine::~Engine()
    SDL_DestroyWindow(mWindow);
    mWindow = nullptr;
 
+   TTF_Quit();
    SDL_Quit();
 }
 
