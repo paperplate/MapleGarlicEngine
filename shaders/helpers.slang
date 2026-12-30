@@ -137,3 +137,57 @@ public float4 drawCurve(float4 bgColor, float2 uv, float2 start, float2 control,
    float d = sdBezier(uv, start, control, end) - (lineThickness / 2.0);
    return resolveShapeColor(bgColor, d, lineColor, 0.0, resolution);
 }
+
+namespace quaternion
+{
+public float4 Identitiy()
+{
+   return float4(0.0, 0.0, 0.0, 1.0);
+}
+
+public float4 Mul(float4 a, float4 b)
+{
+   return float4(a.w * b.xyz + b.w * a.xyz + cross(a.xyz, b.xyz), a.w * b.w - dot(a.xyz, b.xyz));
+}
+
+public float4 AxisAngle(float3 axis, float angle)
+{
+   float h = 0.5 * angle;
+   return float4(axis * sin(h), cos(h));
+}
+
+public float4 RotateX(float a)
+{
+   return AxisAngle(float3(1.0, 0.0, 0.0), a);
+}
+public float4 RotateY(float a)
+{
+   return AxisAngle(float3(0.0, 1.0, 0.0), a);
+}
+public float4 RotateZ(float a)
+{
+   return AxisAngle(float3(0.0, 0.0, 1.0), -a);
+}
+
+public float3x3 ToMatrix(float4 q)
+{
+   float x = q.x;
+   float y = q.y;
+   float z = q.z;
+   float w = q.w;
+
+   return float3x3(1.0 - 2.0 * (y * y + z * z), 2.0 * (x * y - z * w), 2.0 * (x * z + y * w),
+                   2.0 * (x * y + z * w), 1.0 - 2.0 * (x * x + z * z), 2.0 * (y * z - x * w),
+                   2.0 * (x * z - y * w), 2.0 * (y * z + x * w), 1.0 - 2.0 * (x * x + y * y));
+}
+
+// Short-arc normalized lerp. Slerp is rarely worth it for pose blending
+public float4 Nlerp(float4 a, float4 b, float w)
+{
+   if (dot(a, b) < 0.0)
+   {
+      b = -b;
+   }
+   return normalize(lerp(a, b, w));
+}
+}
