@@ -232,7 +232,7 @@ const PieceBase& GetBase(const Piece& piece)
  * @return difference in x and y to valid move, or nullopt if no collision
  */
 std::optional<std::pair<int, int>> CalcAllowedMovement(const PieceBase& piece, int dX, int dY,
-                                                       const std::vector<Piece>& obstacles,
+                                                       const std::span<const Piece>& obstacles,
                                                        int screenWidth, int screenHeight)
 {
    int allowedDx = dX;
@@ -240,38 +240,33 @@ std::optional<std::pair<int, int>> CalcAllowedMovement(const PieceBase& piece, i
 
    for (const auto& r : piece.mRects)
    {
-      int sqX = dX + r.x;
-      int sqY = dY + r.y;
-      int sqW = r.w;
-      int sqH = r.h;
-
       for (const auto& obsPiece : obstacles)
       {
          const PieceBase& obsBase = GetBase(obsPiece);
 
          for (const auto& obs : obsBase.mRects)
          {
-            if (dX != 0.0f && SpansOverlap(sqY, sqY + sqH, obs.y, obs.y + obs.h))
+            if (dX != 0 && SpansOverlap(r.y, r.y + r.h, obs.y, obs.y + obs.h))
             {
-               if (dX > 0 && sqX < obs.x)
+               if (dX > 0 && r.x + r.w <= obs.x)
                {
-                  allowedDx = std::clamp(obs.x - (sqX + sqW), 0, allowedDx);
+                  allowedDx = std::min(allowedDx, obs.x - (r.x + r.w));
                }
-               else if (dX < 0 && sqX > obs.x)
+               else if (dX < 0 && r.x >= obs.x + obs.w)
                {
-                  allowedDx = std::clamp((obs.x + obs.w) - sqX, allowedDx, 0);
+                  allowedDx = std::max(allowedDx, (obs.x + obs.w) - r.x);
                }
             }
 
-            if (dY != 0 && SpansOverlap(sqX, sqX + sqW, obs.x, obs.x + obs.w))
+            if (dY != 0 && SpansOverlap(r.x, r.x + r.w, obs.x, obs.x + obs.w))
             {
-               if (dY > 0 && sqY < obs.y)
+               if (dY > 0 && r.y + r.h <= obs.y)
                {
-                  allowedDy = std::clamp(obs.y - (sqY + sqH), 0, allowedDy);
+                  allowedDy = std::min(allowedDy, obs.y - (r.y + r.h));
                }
-               else if (dY < 0 && sqY > obs.y)
+               else if (dY < 0 && r.y >= obs.y + obs.h)
                {
-                  allowedDy = std::clamp((obs.y + obs.h) - sqY, allowedDy, 0);
+                  allowedDy = std::max(allowedDy, (obs.y + obs.h) - r.y);
                }
             }
          }
@@ -279,20 +274,20 @@ std::optional<std::pair<int, int>> CalcAllowedMovement(const PieceBase& piece, i
 
       if (dX > 0)
       {
-         allowedDx = std::clamp(screenWidth - (sqX + sqW), 0, allowedDx);
+         allowedDx = std::min(allowedDx, screenWidth - (r.x + r.w));
       }
       else if (dX < 0)
       {
-         allowedDx = std::clamp(0 - sqX, allowedDx, 0);
+         allowedDx = std::max(allowedDx, -r.x);
       }
 
       if (dY > 0)
       {
-         allowedDy = std::clamp(screenHeight - (sqY + sqH), 0, allowedDy);
+         allowedDy = std::min(allowedDy, screenHeight - (r.y + r.h));
       }
       else if (dY < 0)
       {
-         allowedDy = std::clamp(0 - sqY, allowedDy, 0);
+         allowedDy = std::max(allowedDy, -r.y);
       }
    }
 
@@ -317,7 +312,8 @@ export struct MovePiece
       {
          const int deltaX = X;
          const int deltaY = Y;
-         auto m = CalcAllowedMovement(piece, deltaX, deltaY, {}, gScreenWidth, gScreenHeight);
+         auto m = CalcAllowedMovement(piece, deltaX, deltaY, std::span<const Piece>{}, gScreenWidth,
+                                      gScreenHeight);
          if (!m.has_value())
          {
             piece.SetPosition(piece.X() + deltaX, piece.Y() + deltaY);
@@ -384,13 +380,10 @@ export struct RotatePiece
 
 export void UpdatePieces(std::vector<Piece>& pieces)
 {
-   std::vector<SDL_Rect> rects;
-
    PieceBase& p = GetBase(pieces.back());
-   auto m = CalcAllowedMovement(p, 0, p.GetGravity(), {pieces.begin(), pieces.end() - 1},
+   auto m = CalcAllowedMovement(p, 0, p.GetGravity(),
+                                std::span<const Piece>{pieces}.first(pieces.size() - 1),
                                 gScreenWidth, gScreenHeight);
-   auto [x, y] = m.has_value() ? m.value() : std::make_pair(0, 3);
-   std::visit(MovePiece{x, y}, pieces.back());
    if (m.has_value())
    {
       p.SetPosition(p.X() + m->first, p.Y() + m->second);
@@ -398,7 +391,7 @@ export void UpdatePieces(std::vector<Piece>& pieces)
    }
    else
    {
-      p.SetPosition(p.X(), p.Y());
+      p.SetPosition(p.X(), p.Y() + p.GetGravity());
    }
 }
 

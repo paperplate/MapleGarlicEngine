@@ -73,13 +73,23 @@ class Kirby
       Uniforms uniforms = {.resX = static_cast<float>(width),
                            .resY = static_cast<float>(height),
                            .time = static_cast<float>(SDL_GetTicks() - mStartTime) / 1000.0f,
-                           .facing = mFacing};
+                           .facing = mFacing,
+                           .clip = mClip,
+                           .clipTime = static_cast<float>(SDL_GetTicks() - mClipStart) / 1000.0f,
+                           .pitch = mPitch,
+                           .pad = 0.0f};
 
       SDL_PushGPUFragmentUniformData(cmd, 0, &uniforms, sizeof(Uniforms));
       SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
    }
 
    int mFacing = 0;
+
+   void SetClip(int clip)
+   {
+      mClip = clip;
+      mClipStart = SDL_GetTicks();
+   }
 
  private:
    Kirby(SDL_GPUDevice* device, SDL_GPUGraphicsPipeline* pipeline)
@@ -93,7 +103,15 @@ class Kirby
       float resY;
       float time;
       int facing;
+      int clip;
+      float clipTime;
+      float pitch;
+      float pad;
    };
+
+   int mClip = 0;
+   float mPitch = 0.0f;
+   uint64_t mClipStart = 0;
 
    SDL_GPUDevice* mDevice;
    SDL_GPUGraphicsPipeline* mPipeline;
@@ -195,7 +213,9 @@ void Title::Render(SDL_Renderer* r, DynamicText* t)
 
       SDL_SubmitGPUCommandBuffer(cmd);
 
-      SDL_RenderTexture(r, mKirbyTarget, nullptr, nullptr);
+      SDL_FRect kirbyDst = {
+         .x = 80.0f, .y = 150.0f, .w = gScreenWidth * 0.1f, .h = gScreenHeight * 0.1f};
+      SDL_RenderTexture(r, mKirbyTarget, nullptr, &kirbyDst);
    }
 
    t->SetText(mStr);
